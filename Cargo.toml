@@ -4,6 +4,7 @@ members = [
     "bridge/core",
     "bridge/detector",
     "bridge/runtime-manager",
+    "bridge/installer",
     "bridge/cli",
 ]
 

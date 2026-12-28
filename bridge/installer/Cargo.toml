@@ -1,0 +1,12 @@
+[package]
+name = "veyara-bridge-installer"
+description = "Unprivileged application registry, AppImage/Flatpak installer, and XDG desktop launcher exporter for VEYARA Bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }
+veyara-bridge-detector = { path = "../detector" }

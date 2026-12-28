@@ -14,4 +14,5 @@ path = "src/main.rs"
 [dependencies]
 veyara-bridge-core = { path = "../core" }
 veyara-bridge-detector = { path = "../detector" }
+veyara-bridge-installer = { path = "../installer" }
 veyara-bridge-runtime-manager = { path = "../runtime-manager" }

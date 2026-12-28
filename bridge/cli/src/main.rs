@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use veyara_bridge_core::json::{escape_str, plan_to_json, report_to_json, runtime_to_json};
 use veyara_bridge_detector::inspect_path;
+use veyara_bridge_installer::{install_app, launch_app, load_registry, uninstall_app, BridgePaths};
 use veyara_bridge_runtime_manager::RuntimeRegistry;
 
 fn print_usage() {
@@ -15,6 +16,10 @@ fn print_usage() {
          \tveyara-bridge runtimes [--json]\n\
          \tveyara-bridge inspect <path> [--json]\n\
          \tveyara-bridge plan <path> [--json]\n\
+         \tveyara-bridge install <path> [--json]\n\
+         \tveyara-bridge uninstall <id> [--json]\n\
+         \tveyara-bridge list [--json]\n\
+         \tveyara-bridge launch <id>\n\
          \tveyara-bridge doctor",
         env!("CARGO_PKG_VERSION")
     );
@@ -131,6 +136,91 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
+        ["install", target] => {
+            let paths = BridgePaths::resolve();
+            match install_app(Path::new(target), &paths) {
+                Ok(app) => {
+                    if as_json {
+                        println!("{}", app.to_json());
+                    } else {
+                        println!("=== VEYARA Bridge Installed ===");
+                        println!("ID:       {}", app.id);
+                        println!("Name:     {}", app.display_name);
+                        println!("Runtime:  {} ({})", app.runtime, app.ecosystem);
+                        println!("Location: {}", app.installed_path);
+                        if let Some(ref de) = app.desktop_entry {
+                            println!("Launcher: {}", de);
+                        }
+                        if let Some(ref h) = app.sha256 {
+                            println!("SHA-256:  {}", h);
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    if as_json {
+                        println!("{{\"error\":{}}}", escape_str(&err.to_string()));
+                    } else {
+                        eprintln!("ERROR: {}", err);
+                    }
+                    ExitCode::from(1)
+                }
+            }
+        }
+        ["uninstall", id] => {
+            let paths = BridgePaths::resolve();
+            match uninstall_app(id, &paths) {
+                Ok(app) => {
+                    if as_json {
+                        println!("{}", app.to_json());
+                    } else {
+                        println!("Uninstalled '{}' ({})", app.display_name, app.id);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    if as_json {
+                        println!("{{\"error\":{}}}", escape_str(&err.to_string()));
+                    } else {
+                        eprintln!("ERROR: {}", err);
+                    }
+                    ExitCode::from(1)
+                }
+            }
+        }
+        ["list"] => {
+            let paths = BridgePaths::resolve();
+            match load_registry(&paths) {
+                Ok(apps) => {
+                    if as_json {
+                        let items: Vec<String> = apps.iter().map(|a| a.to_json()).collect();
+                        println!("{{\"apps\":[{}]}}", items.join(", "));
+                    } else if apps.is_empty() {
+                        println!("No applications installed via VEYARA Bridge yet.");
+                    } else {
+                        println!("=== VEYARA Bridge Installed Apps ({}) ===", apps.len());
+                        for app in apps {
+                            println!("  - {:<24} {:<16} {}", app.id, app.runtime, app.display_name);
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    eprintln!("ERROR: {}", err);
+                    ExitCode::from(1)
+                }
+            }
+        }
+        ["launch", id] => {
+            let paths = BridgePaths::resolve();
+            match launch_app(id, &paths) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("ERROR: {}", err);
+                    ExitCode::from(1)
+                }
+            }
+        }
         ["doctor"] => {
             println!("=== VEYARA Bridge Local Dev Doctor ===");
             println!("Host OS:   {}", env::consts::OS);
