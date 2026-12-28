@@ -18,6 +18,7 @@ CMD=(
   --privileged
   --pull=newer
   --security-opt label=type:unconfined_t
+  --security-opt apparmor=unconfined
   -v "${CONFIG_FILE}:/config.toml:ro"
   -v "${OUTPUT_DIR}:/output"
   -v "${CONTAINER_STORAGE}:/var/lib/containers/storage"

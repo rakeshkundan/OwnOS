@@ -60,7 +60,7 @@ jobs:
     name: Build VEYARA OS ISO (${{ inputs.arch || 'amd64' }})
     needs: validate
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     permissions:
       contents: write
       packages: write
