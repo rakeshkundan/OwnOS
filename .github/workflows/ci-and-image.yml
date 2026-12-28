@@ -76,7 +76,8 @@ jobs:
       - name: Install podman & build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y podman skopeo qemu-utils
+          sudo apt-get install -y podman skopeo qemu-utils fuse-overlayfs
+          sudo podman info --format '{{.Store.GraphDriverName}}'
 
       - name: Log in to GitHub Container Registry (rootful podman)
         env:

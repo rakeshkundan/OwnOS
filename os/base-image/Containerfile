@@ -6,11 +6,14 @@
 #   podman build --platform linux/amd64 -f os/base-image/Containerfile -t ghcr.io/rakeshkundan/ownos:0.1.0-dev .
 
 ARG BASE_IMAGE=quay.io/fedora-ostree-desktops/kinoite:45
+ARG BUILDER_IMAGE=quay.io/fedora/fedora:45
 
 # ---------------------------------------------------------------------------
-# Stage 1: Build VEYARA Bridge (Rust) on matching Fedora 45 ABI
+# Stage 1: Build VEYARA Bridge (Rust) on lightweight matching Fedora 45 ABI
 # ---------------------------------------------------------------------------
-FROM ${BASE_IMAGE} AS bridge-builder
+FROM ${BUILDER_IMAGE} AS bridge-builder
+
+ENV CARGO_HOME=/tmp/cargo
 
 RUN set -euo pipefail; \
     dnf5 install -y --setopt=install_weak_deps=False cargo rust && \
@@ -24,7 +27,7 @@ RUN cargo build --release --workspace --bin veyara-bridge && \
     strip /src/target/release/veyara-bridge
 
 # ---------------------------------------------------------------------------
-# Stage 2: Final Bootable Atomic OS Image
+# Stage 2: Final Bootable Atomic OS Image (minimal layers for fast builds)
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE}
 
@@ -44,65 +47,45 @@ LABEL org.opencontainers.image.title="VEYARA OS" \
       io.veyara.edition="${VEYARA_EDITION}" \
       io.veyara.channel="${VEYARA_CHANNEL}"
 
-# Ensure /opt resolves to mutable /var/opt for third-party Linux apps if needed
-RUN if [ -d /opt ] && [ ! -L /opt ]; then rmdir /opt && ln -s -T /var/opt /opt; fi
+# Stage OS overlay files and compiled VEYARA Bridge binary in minimal layers
+COPY os/ /tmp/veyara-src/os/
+COPY desktop/ /tmp/veyara-src/desktop/
+COPY --from=bridge-builder /src/target/release/veyara-bridge /usr/bin/veyara-bridge
 
-# Copy layered package manifests as a single source of truth
-COPY os/packages/ /tmp/veyara-packages/
-
-# Install curated packages (base utilities, graphics/Vulkan, virtualization/Flatpak prep)
-# Keep image lean; Wine/Proton (Phase 4) and Waydroid (Phase 5) are intentionally deferred.
+# Apply packages, identity, security policy, kargs, systemd units, themes & lint in one layer
 RUN set -euo pipefail; \
+    if [ -d /opt ] && [ ! -L /opt ]; then rmdir /opt && ln -s -T /var/opt /opt; fi; \
     PACKAGES="$(grep -hEv '^\s*(#|$)' \
-      /tmp/veyara-packages/veyara-base.txt \
-      /tmp/veyara-packages/veyara-graphics.txt \
-      /tmp/veyara-packages/veyara-compat-prep.txt | sort -u | tr '\n' ' ')"; \
+      /tmp/veyara-src/os/packages/veyara-base.txt \
+      /tmp/veyara-src/os/packages/veyara-graphics.txt \
+      /tmp/veyara-src/os/packages/veyara-compat-prep.txt | sort -u | tr '\n' ' ')"; \
     if [ -n "${PACKAGES}" ]; then \
       dnf5 install -y --setopt=install_weak_deps=False ${PACKAGES}; \
     fi; \
     dnf5 clean all; \
-    rm -rf /tmp/veyara-packages /var/cache/dnf* /var/tmp/*
-
-# Install compiled VEYARA Bridge binary directly into the OS image
-COPY --from=bridge-builder /src/target/release/veyara-bridge /usr/bin/veyara-bridge
-RUN chmod 0755 /usr/bin/veyara-bridge
-
-# Apply VEYARA OS identity (keep /etc/os-release symlinked to /usr/lib/os-release)
-COPY os/base-image/usr/lib/os-release /usr/lib/os-release
-RUN ln -sf ../usr/lib/os-release /etc/os-release && \
-    printf "VEYARA OS %s (%s)\n" "${VEYARA_VERSION}" "${VEYARA_EDITION}" > /usr/lib/veyara-release
-
-# Copy container signature policy & registries config (updated to sigstoreSigned in Phase 7)
-COPY os/base-image/etc/containers/policy.json /etc/containers/policy.json
-COPY os/base-image/etc/containers/registries.d/veyara.yaml /etc/containers/registries.d/veyara.yaml
-
-# Copy bootloader kernel arguments (bootc kargs.d drop-in) & driver tuning
-COPY os/bootloader/50-veyara.toml /usr/lib/bootc/kargs.d/50-veyara.toml
-COPY os/drivers/modprobe.d/ /usr/lib/modprobe.d/
-
-# Copy systemd presets and first-boot idempotent provisioning unit
-COPY os/systemd/presets/50-veyara.preset /usr/lib/systemd/system-preset/50-veyara.preset
-COPY os/systemd/scripts/veyara-firstboot.sh /usr/libexec/veyara-firstboot
-COPY os/systemd/units/veyara-firstboot.service /usr/lib/systemd/system/veyara-firstboot.service
-COPY os/recovery/veyara-recovery-info.sh /usr/bin/veyara-recovery-info
-
-RUN chmod 0755 /usr/libexec/veyara-firstboot /usr/bin/veyara-recovery-info
-
-# Copy KDE Plasma defaults and VEYARA visual identity (dark + light themes, SVG marks & wallpapers)
-COPY desktop/themes/veyara-dark/ /usr/share/
-COPY desktop/themes/veyara-light/color-schemes/ /usr/share/color-schemes/
-COPY desktop/shell/etc/xdg/ /etc/xdg/
-COPY desktop/shell/etc/sddm.conf.d/ /etc/sddm.conf.d/
-COPY desktop/shell/etc/skel/ /etc/skel/
-
-# Apply systemd presets and ensure graphical target is default
-RUN set -euo pipefail; \
+    chmod 0755 /usr/bin/veyara-bridge; \
+    install -Dm0644 /tmp/veyara-src/os/base-image/usr/lib/os-release /usr/lib/os-release; \
+    ln -sf ../usr/lib/os-release /etc/os-release; \
+    printf "VEYARA OS %s (%s)\n" "${VEYARA_VERSION}" "${VEYARA_EDITION}" > /usr/lib/veyara-release; \
+    install -Dm0644 /tmp/veyara-src/os/base-image/etc/containers/policy.json /etc/containers/policy.json; \
+    install -Dm0644 /tmp/veyara-src/os/base-image/etc/containers/registries.d/veyara.yaml /etc/containers/registries.d/veyara.yaml; \
+    install -Dm0644 /tmp/veyara-src/os/bootloader/50-veyara.toml /usr/lib/bootc/kargs.d/50-veyara.toml; \
+    mkdir -p /usr/lib/modprobe.d /usr/share/color-schemes /etc/xdg /etc/sddm.conf.d /etc/skel; \
+    cp -r /tmp/veyara-src/os/drivers/modprobe.d/* /usr/lib/modprobe.d/; \
+    install -Dm0644 /tmp/veyara-src/os/systemd/presets/50-veyara.preset /usr/lib/systemd/system-preset/50-veyara.preset; \
+    install -Dm0755 /tmp/veyara-src/os/systemd/scripts/veyara-firstboot.sh /usr/libexec/veyara-firstboot; \
+    install -Dm0644 /tmp/veyara-src/os/systemd/units/veyara-firstboot.service /usr/lib/systemd/system/veyara-firstboot.service; \
+    install -Dm0755 /tmp/veyara-src/os/recovery/veyara-recovery-info.sh /usr/bin/veyara-recovery-info; \
+    cp -r /tmp/veyara-src/desktop/themes/veyara-dark/* /usr/share/; \
+    cp -r /tmp/veyara-src/desktop/themes/veyara-light/color-schemes/* /usr/share/color-schemes/; \
+    cp -r /tmp/veyara-src/desktop/shell/etc/xdg/* /etc/xdg/; \
+    cp -r /tmp/veyara-src/desktop/shell/etc/sddm.conf.d/* /etc/sddm.conf.d/; \
+    cp -r /tmp/veyara-src/desktop/shell/etc/skel/. /etc/skel/; \
+    rm -rf /tmp/veyara-src /var/cache/dnf* /var/tmp/*; \
     systemctl set-default graphical.target; \
     systemctl enable veyara-firstboot.service; \
-    systemctl enable podman.socket 2>/dev/null || true
-
-# Validate SELinux & bootc container invariants during build
-RUN if command -v bootc >/dev/null 2>&1; then \
+    systemctl enable podman.socket 2>/dev/null || true; \
+    if command -v bootc >/dev/null 2>&1; then \
       bootc container lint; \
     else \
       echo "WARNING: bootc binary not present in base image; skipping container lint"; \
