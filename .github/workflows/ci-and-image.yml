@@ -100,11 +100,12 @@ jobs:
           echo "platform=linux/${ARCH}" >> "$GITHUB_OUTPUT"
 
       - name: Build VEYARA OS bootc container image (with veyara-bridge)
-        env:
-          IMAGE_REGISTRY: ${{ steps.meta.outputs.registry }}
-          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
-          TARGET_PLATFORM: ${{ steps.meta.outputs.platform }}
-        run: sudo -E ./infrastructure/build-system/build-container.sh
+        run: |
+          sudo \
+            IMAGE_REGISTRY="${{ steps.meta.outputs.registry }}" \
+            IMAGE_TAG="${{ steps.meta.outputs.tag }}" \
+            TARGET_PLATFORM="${{ steps.meta.outputs.platform }}" \
+            ./infrastructure/build-system/build-container.sh
 
       - name: Push bootc image to GHCR
         run: |
@@ -112,11 +113,11 @@ jobs:
 
       - name: Build bootable installer ISO (bootc-image-builder)
         if: inputs.build_iso == true
-        env:
-          IMAGE_REGISTRY: ${{ steps.meta.outputs.registry }}
-          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          sudo -E ./infrastructure/build-system/build-iso.sh
+          sudo \
+            IMAGE_REGISTRY="${{ steps.meta.outputs.registry }}" \
+            IMAGE_TAG="${{ steps.meta.outputs.tag }}" \
+            ./infrastructure/build-system/build-iso.sh
           sudo chown -R "$(id -u):$(id -g)" output || true
 
       - name: Prepare ISO release assets (split automatically if > 1.9 GiB)
