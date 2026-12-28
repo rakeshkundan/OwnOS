@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <defs>
+    <linearGradient id="bg-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0E13"/>
+      <stop offset="55%" stop-color="#10151D"/>
+      <stop offset="100%" stop-color="#0C1219"/>
+    </linearGradient>
+    <radialGradient id="halo-teal" cx="50%" cy="62%" r="54%">
+      <stop offset="0%" stop-color="#2EC4B6" stop-opacity="0.16"/>
+      <stop offset="45%" stop-color="#2EC4B6" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#0E1116" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2EC4B6" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#2EC4B6" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#2EC4B6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="facet-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2EC4B6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#151A22" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="facet-right" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8DA4B8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#151A22" stop-opacity="0.02"/>
+    </linearGradient>
+    <pattern id="micro-grid" width="96" height="96" patternUnits="userSpaceOnUse">
+      <path d="M 96 0 L 0 0 0 96" fill="none" stroke="#283140" stroke-width="1" stroke-opacity="0.28"/>
+    </pattern>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#bg-dark)"/>
+  <rect width="3840" height="2160" fill="url(#micro-grid)" opacity="0.45"/>
+  <rect width="3840" height="2160" fill="url(#halo-teal)"/>
+
+  <!-- Architectural horizon geometry -->
+  <ellipse cx="1920" cy="2420" rx="2200" ry="1180" fill="none" stroke="url(#arc-stroke)" stroke-width="2"/>
+  <ellipse cx="1920" cy="2520" rx="1900" ry="1020" fill="none" stroke="#283140" stroke-width="1.5" opacity="0.55"/>
+
+  <!-- Subtle interlocking V prism motif (off-axis optical balance) -->
+  <polygon points="1040,480 1920,1640 1620,1640 740,480" fill="url(#facet-left)"/>
+  <polygon points="2800,480 1920,1640 2220,1640 3100,480" fill="url(#facet-right)"/>
+  <line x1="1040" y1="480" x2="1920" y2="1640" stroke="#2EC4B6" stroke-width="1.5" stroke-opacity="0.26"/>
+  <line x1="2800" y1="480" x2="1920" y2="1640" stroke="#8DA4B8" stroke-width="1.5" stroke-opacity="0.22"/>
+
+  <!-- Fine calibration ticks -->
+  <line x1="1680" y1="1940" x2="2160" y2="1940" stroke="#2EC4B6" stroke-width="1.5" stroke-opacity="0.25"/>
+  <circle cx="1920" cy="1940" r="4" fill="#2EC4B6" fill-opacity="0.55"/>
+</svg>

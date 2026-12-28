@@ -1,0 +1,6 @@
+# VEYARA OS OCI Registry Sigstore Attachment Configuration
+# Phase 1: Registry metadata only (images unsigned during local dev builds).
+# Phase 7: Enable sigstoreSigned in policy.json once release cosign keys are provisioned.
+docker:
+  ghcr.io/veyara-os:
+    use-sigstore-attachments: true

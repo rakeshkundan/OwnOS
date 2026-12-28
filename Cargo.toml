@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "bridge/core",
+    "bridge/detector",
+    "bridge/runtime-manager",
+    "bridge/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["VEYARA OS Contributors"]
+repository = "https://github.com/veyara-os/veyara-os"

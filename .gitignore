@@ -1,0 +1,39 @@
+# Build artifacts & temporary outputs
+output/
+build/
+dist/
+*.iso
+*.qcow2
+*.raw
+*.img
+*.vmdk
+*.tar
+*.tar.gz
+*.sha256
+*.sbom.json
+*.log
+
+# Local environment overrides & secrets
+.env
+.env.local
+*.key
+*.pem
+*.priv
+cosign.key
+!*.pub
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Rust (future phases)
+target/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

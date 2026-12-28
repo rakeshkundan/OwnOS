@@ -1,0 +1,35 @@
+# bootc-image-builder configuration for VEYARA OS Installer ISO (Phase 1)
+# Reference: https://osbuild.org/docs/bootc/
+#
+# SECURITY NOTE:
+# Do NOT commit plaintext passwords or private SSH keys in this file.
+# Users create their own account (and optional LUKS2 encryption) interactively
+# inside the Anaconda installer, or CI injects transient test credentials
+# from secrets for headless QEMU smoke tests only.
+
+[customizations.kernel]
+append = "selinux=1 enforcing=1"
+
+[customizations.installer.kickstart]
+contents = """
+# VEYARA OS Phase 1 Anaconda Kickstart (interactive-safe defaults)
+lang en_US.UTF-8
+keyboard us
+timezone UTC --utc
+
+# Require explicit user partitioning or allow interactive LUKS2 selection in GUI installer
+zerombr
+clearpart --none
+
+# Enforce SELinux and firewall on installed system
+selinux --enforcing
+firewall --enabled --service=mdns
+
+# Boot into graphical KDE Plasma session after install
+graphical
+firstboot --enable
+services --enabled=veyara-firstboot.service
+
+# Reboot after installation completes
+reboot
+"""

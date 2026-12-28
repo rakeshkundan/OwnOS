@@ -1,0 +1,11 @@
+[package]
+name = "veyara-bridge-detector"
+description = "Non-executing application format, architecture, and bundle metadata inspector for VEYARA Bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }

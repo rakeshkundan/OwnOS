@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("veyara-color-scheme") ?? "dark";
+    } catch (_) {
+      document.querySelector('meta[name="color-scheme"]').content = "dark";
+    }
+  </script>
+  <title>VEYARA OS — Desktop UI Preview</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo-icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="desktop-root" id="desktop-root">
+    <!-- Real vector wallpapers from desktop/themes/veyara-dark/wallpapers/VeyaraHorizon -->
+    <img src="/assets/wallpaper-dark.svg" alt="" class="wallpaper wallpaper-dark" aria-hidden="true">
+    <img src="/assets/wallpaper-light.svg" alt="" class="wallpaper wallpaper-light" aria-hidden="true">
+
+    <!-- Compact single-row Top Shell Bar -->
+    <header class="top-bar" role="banner">
+      <div class="top-bar-left">
+        <button type="button" class="shell-brand" popovertarget="launcher-popover" aria-label="Open VEYARA Launcher">
+          <img src="/assets/logo-icon.svg" alt="" width="18" height="18">
+          <span class="brand-name">VEYARA</span>
+        </button>
+        <div class="workspace-strip" role="group" aria-label="Workspaces">
+          <button type="button" class="ws-pill is-active" data-ws="1">1</button>
+          <button type="button" class="ws-pill" data-ws="2">2</button>
+        </div>
+        <span class="active-app-label" id="active-app-label">VEYARA Bridge</span>
+      </div>
+
+      <div class="top-bar-center">
+        <span class="dev-badge" title="Interactive local UI preview connected to the real compiled Rust veyara-bridge CLI">
+          <span class="status-dot" id="bridge-health-dot"></span>
+          <span id="bridge-health-text">Local Preview · Bridge Live</span>
+        </span>
+      </div>
+
+      <div class="top-bar-right">
+        <button type="button" class="bar-btn" id="open-notifications-btn" popovertarget="notifications-popover" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notif-count" id="notif-count">1</span>
+        </button>
+        <button type="button" class="bar-btn" popovertarget="control-center-popover" aria-label="Control Center">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2" fill="currentColor"/></svg>
+          <span class="bar-label">Control</span>
+        </button>
+        <time class="shell-clock" id="shell-clock">--:--</time>
+      </div>
+    </header>
+
+    <!-- Main Window Workspace -->
+    <main class="workspace" id="workspace" aria-label="Desktop workspace">
+      <div class="workspace-watermark" aria-hidden="true">
+        <img src="/assets/logo-wordmark.svg" alt="" width="300">
+        <p>Universal Atomic Linux Desktop · Live Local Dev Harness</p>
+      </div>
+      <div class="windows-layer" id="windows-layer"></div>
+    </main>
+
+    <!-- Launcher Popover -->
+    <section id="launcher-popover" popover="auto" class="shell-popover launcher-popover" aria-label="VEYARA Launcher">
+      <div class="launcher-search-row">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input type="search" id="launcher-search" placeholder="Search apps, tools, or ecosystems…" autocomplete="off">
+      </div>
+      <div class="eco-tabs" id="launcher-eco-tabs" role="tablist" aria-label="Filter by ecosystem">
+        <button type="button" class="eco-tab is-active" data-eco="all" role="tab" aria-selected="true">All</button>
+        <button type="button" class="eco-tab" data-eco="system" role="tab" aria-selected="false">VEYARA</button>
+        <button type="button" class="eco-tab" data-eco="linux" role="tab" aria-selected="false">Linux</button>
+        <button type="button" class="eco-tab" data-eco="windows" role="tab" aria-selected="false">Windows</button>
+        <button type="button" class="eco-tab" data-eco="android" role="tab" aria-selected="false">Android</button>
+        <button type="button" class="eco-tab" data-eco="macos" role="tab" aria-selected="false">macOS</button>
+      </div>
+      <div class="launcher-grid" id="launcher-grid"></div>
+    </section>
+
+    <!-- Control Center Popover -->
+    <section id="control-center-popover" popover="auto" class="shell-popover control-popover" aria-label="VEYARA Control Center">
+      <div class="popover-header">
+        <span>Control Center</span>
+        <span class="mono muted" id="cc-host-label">Local</span>
+      </div>
+      <div class="cc-toggles">
+        <div class="cc-tile is-on">
+          <span class="cc-title">SELinux</span>
+          <span class="cc-sub">Enforcing (OS Target)</span>
+        </div>
+        <div class="cc-tile is-on">
+          <span class="cc-title">Atomic Base</span>
+          <span class="cc-sub">bootc / Kinoite 45</span>
+        </div>
+        <div class="cc-tile" id="cc-bridge-tile">
+          <span class="cc-title">VEYARA Bridge</span>
+          <span class="cc-sub" id="cc-bridge-sub">Probing…</span>
+        </div>
+        <div class="cc-tile is-on">
+          <span class="cc-title">PipeWire</span>
+          <span class="cc-sub">Low-latency Audio</span>
+        </div>
+      </div>
+      <div class="cc-section">
+        <label class="cc-field-label" for="cc-theme-segment">Theme Mode</label>
+        <div class="segment-control" id="cc-theme-segment" role="group" aria-label="Color theme">
+          <button type="button" data-theme-choice="system">System</button>
+          <button type="button" data-theme-choice="dark">Dark</button>
+          <button type="button" data-theme-choice="light">Light</button>
+        </div>
+      </div>
+      <div class="cc-section cc-slider-row">
+        <span>Brightness</span>
+        <input type="range" min="20" max="100" value="88" id="cc-brightness" aria-label="Simulated display brightness">
+      </div>
+      <p class="cc-footnote">Preview UI runs over 127.0.0.1 and calls your real Rust <code>veyara-bridge</code> binary. No root or host changes.</p>
+    </section>
+
+    <!-- Notifications Popover -->
+    <section id="notifications-popover" popover="auto" class="shell-popover notif-popover" aria-label="Notifications">
+      <div class="popover-header">
+        <span>Notifications</span>
+        <button type="button" class="text-btn" id="clear-notifs-btn">Clear</button>
+      </div>
+      <div class="notif-list" id="notif-list"></div>
+    </section>
+
+    <!-- Floating Bottom Dock -->
+    <nav class="dock-wrap" aria-label="VEYARA Dock">
+      <div class="dock" id="dock"></div>
+    </nav>
+
+    <!-- Live toast stack -->
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

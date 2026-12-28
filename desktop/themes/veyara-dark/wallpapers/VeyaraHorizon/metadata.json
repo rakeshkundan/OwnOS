@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "VEYARA OS Contributors"
+      }
+    ],
+    "Id": "VeyaraHorizon",
+    "License": "CC-BY-SA-4.0",
+    "Name": "Veyara Horizon"
+  },
+  "KPackageStructure": "Plasma/Wallpaper"
+}

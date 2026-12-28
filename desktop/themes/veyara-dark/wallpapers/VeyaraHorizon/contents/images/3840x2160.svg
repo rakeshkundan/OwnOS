@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <defs>
+    <linearGradient id="bg-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7F9FC"/>
+      <stop offset="55%" stop-color="#EDF1F6"/>
+      <stop offset="100%" stop-color="#E4EAF2"/>
+    </linearGradient>
+    <radialGradient id="halo-light" cx="50%" cy="62%" r="54%">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0.11"/>
+      <stop offset="50%" stop-color="#0D9488" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#EDF1F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc-light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#0D9488" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="facet-left-l" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="facet-right-l" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4B586E" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <pattern id="micro-grid-l" width="96" height="96" patternUnits="userSpaceOnUse">
+      <path d="M 96 0 L 0 0 0 96" fill="none" stroke="#CBD5E1" stroke-width="1" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#bg-light)"/>
+  <rect width="3840" height="2160" fill="url(#micro-grid-l)" opacity="0.5"/>
+  <rect width="3840" height="2160" fill="url(#halo-light)"/>
+
+  <ellipse cx="1920" cy="2420" rx="2200" ry="1180" fill="none" stroke="url(#arc-light)" stroke-width="2"/>
+  <ellipse cx="1920" cy="2520" rx="1900" ry="1020" fill="none" stroke="#CBD5E1" stroke-width="1.5" opacity="0.7"/>
+
+  <polygon points="1040,480 1920,1640 1620,1640 740,480" fill="url(#facet-left-l)"/>
+  <polygon points="2800,480 1920,1640 2220,1640 3100,480" fill="url(#facet-right-l)"/>
+  <line x1="1040" y1="480" x2="1920" y2="1640" stroke="#0D9488" stroke-width="1.5" stroke-opacity="0.24"/>
+  <line x1="2800" y1="480" x2="1920" y2="1640" stroke="#4B586E" stroke-width="1.5" stroke-opacity="0.2"/>
+
+  <line x1="1680" y1="1940" x2="2160" y2="1940" stroke="#0D9488" stroke-width="1.5" stroke-opacity="0.25"/>
+  <circle cx="1920" cy="1940" r="4" fill="#0D9488" fill-opacity="0.55"/>
+</svg>

@@ -1,0 +1,15 @@
+# bootc kernel arguments drop-in for VEYARA OS (Phase 1)
+# Installed to /usr/lib/bootc/kargs.d/50-veyara.toml
+#
+# Notes:
+# - rhgb quiet enables clean graphical splash boot
+# - selinux=1 enforcing=1 guarantees SELinux enforcing mode on boot
+# - zswap helps keep memory pressure low on lean desktop configurations
+kargs = [
+  "rhgb",
+  "quiet",
+  "selinux=1",
+  "enforcing=1",
+  "zswap.enabled=1",
+  "zswap.compressor=zstd",
+]

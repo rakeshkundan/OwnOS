@@ -1,0 +1,29 @@
+# Local Fedora ARM64 development VM for Apple Silicon Macs (via Lima).
+# Uses Lima's built-in maintained Fedora template so image URLs and SHA-256
+# checksums stay verified and up to date.
+#
+# Usage:
+#   limactl start --name=veyara-dev infrastructure/dev-local/lima-veyara.yaml
+#   limactl shell veyara-dev
+
+base:
+  - template:fedora
+
+vmType: "vz"
+rosetta:
+  enabled: false
+
+cpus: 4
+memory: "3GiB"
+disk: "20GiB"
+
+mounts:
+  - location: "~/Downloads/universal_os"
+    writable: true
+
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux -o pipefail
+      dnf install -y podman skopeo flatpak cargo rust python3 jq make git

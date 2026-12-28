@@ -1,0 +1,36 @@
+# VEYARA OS Image Definition (Phase 1)
+# Read by build scripts and validation tests.
+
+[image]
+name = "veyara-os"
+display_name = "VEYARA OS"
+tagline = "One OS. Every App. One Experience."
+version = "0.1.0-dev"
+edition = "Desktop"
+channel = "dev"
+arch = "x86_64"
+registry = "ghcr.io/veyara-os/veyara-os"
+
+[upstream]
+base_image = "quay.io/fedora-ostree-desktops/kinoite:45"
+fedora_version = 45
+builder_image = "quay.io/centos-bootc/bootc-image-builder:latest"
+
+[security]
+selinux_mode = "enforcing"
+secure_boot_compatible = true
+default_disk_encryption = "luks2"
+atomic_updates = "bootc"
+
+[desktop]
+foundation = "kde-plasma"
+display_server = "wayland"
+audio = "pipewire"
+default_theme = "veyara-dark"
+preferred_app_format = "flatpak"
+
+[targets]
+boot_time_seconds_max = 20
+idle_memory_mb_max = 2048
+launcher_response_ms_max = 300
+desktop_fps_target = 60

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "VEYARA Design Tokens",
+  "version": "1.0.0",
+  "description": "Shared visual identity tokens for KDE Plasma (Phase 1), Qt/QML shell components (Phase 2), and VEYARA Store (Phase 3).",
+  "themes": {
+    "dark": {
+      "canvas": "#0E1116",
+      "surface": "#151A22",
+      "surfaceElevated": "#1C232E",
+      "surfaceHover": "#232C3A",
+      "border": "#283140",
+      "textPrimary": "#E6ECF5",
+      "textSecondary": "#8D99AD",
+      "textDisabled": "#586375",
+      "accent": "#2EC4B6",
+      "accentHover": "#3DD5C7",
+      "accentText": "#071614",
+      "warning": "#E5A93C",
+      "danger": "#E05A5A",
+      "success": "#38B880"
+    },
+    "light": {
+      "canvas": "#F4F6F9",
+      "surface": "#FFFFFF",
+      "surfaceElevated": "#EDF1F6",
+      "surfaceHover": "#E2E8F0",
+      "border": "#D1D9E4",
+      "textPrimary": "#111827",
+      "textSecondary": "#4B586E",
+      "textDisabled": "#8C98AA",
+      "accent": "#0D9488",
+      "accentHover": "#0F766E",
+      "accentText": "#FFFFFF",
+      "warning": "#B47A14",
+      "danger": "#C53A3A",
+      "success": "#1C8A5C"
+    }
+  },
+  "typography": {
+    "uiFamily": "Noto Sans",
+    "monoFamily": "JetBrains Mono",
+    "baseSizePt": 10,
+    "monoSizePt": 10
+  },
+  "radiiPx": {
+    "window": 12,
+    "card": 10,
+    "control": 6,
+    "pill": 999
+  },
+  "spacingPx": {
+    "unit": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32
+  },
+  "motionMs": {
+    "instant": 90,
+    "standard": 180,
+    "emphasized": 260
+  }
+}

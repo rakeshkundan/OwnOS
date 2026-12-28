@@ -1,0 +1,18 @@
+# VEYARA OS — Phase 1 Compatibility Preparation Packages
+# Prepares the base image for Phase 3-6 without bloating Phase 1 with Wine/Waydroid yet.
+
+# Flatpak & desktop portal integration (preferred GUI app mechanism)
+flatpak
+xdg-desktop-portal-kde
+
+# AppImage runtime prerequisite (FUSE 2/3)
+fuse3
+fuse3-libs
+
+# Virtualization readiness (for KVM/QEMU testing & future MacBridge exploration)
+qemu-kvm-core
+libvirt-client
+
+# Container tooling for isolated environments
+podman
+skopeo

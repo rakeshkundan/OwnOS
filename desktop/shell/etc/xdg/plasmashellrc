@@ -1,0 +1,7 @@
+[PlasmaViews][Panel 2]
+alignment=132
+floating=1
+thickness=44
+
+[Updates]
+performed=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/digitalclock_rename_timezonedisplay_key.js

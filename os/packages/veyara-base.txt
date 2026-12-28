@@ -1,0 +1,26 @@
+# VEYARA OS — Phase 1 Base System Packages
+# Installed on top of Fedora Atomic Desktop (Kinoite 45).
+# One RPM package name per line; comments start with '#'.
+
+# Core diagnostics & system administration
+fastfetch
+htop
+jq
+lshw
+pciutils
+usbutils
+smartmontools
+zstd
+
+# Fonts matching VEYARA typography direction
+google-noto-sans-fonts
+google-noto-sans-mono-fonts
+jetbrains-mono-fonts
+
+# Security & sandboxing inspection tools
+bubblewrap
+policycoreutils-python-utils
+setroubleshoot-server
+
+# Firmware & hardware updates
+fwupd

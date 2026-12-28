@@ -1,0 +1,13 @@
+# VEYARA OS — Phase 1 Graphics & Media Packages
+# Complements Fedora Kinoite's built-in Mesa, Wayland, and PipeWire stack.
+
+# Vulkan & GPU diagnostics / acceleration verification
+vulkan-tools
+mesa-demos
+libva-utils
+
+# PipeWire CLI / diagnostics
+pipewire-utils
+
+# Intel open media acceleration (AMD uses Mesa VA-API included in Kinoite)
+libva-intel-media-driver

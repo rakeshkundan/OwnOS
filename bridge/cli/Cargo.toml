@@ -1,0 +1,17 @@
+[package]
+name = "veyara-bridge"
+description = "VEYARA Bridge CLI — local application inspection, runtime probing, and compatibility planning"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "veyara-bridge"
+path = "src/main.rs"
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }
+veyara-bridge-detector = { path = "../detector" }
+veyara-bridge-runtime-manager = { path = "../runtime-manager" }

@@ -1,0 +1,9 @@
+[General]
+DisableToolbar=false
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled
+
+[PreviewSettings]
+Plugins=ffmpegthumbs,imagethumbnail,jpegthumbnail,svgthumbnail

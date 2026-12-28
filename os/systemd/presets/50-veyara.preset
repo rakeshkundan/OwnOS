@@ -1,0 +1,7 @@
+# VEYARA OS systemd unit presets (Phase 1)
+enable veyara-firstboot.service
+enable NetworkManager.service
+enable firewalld.service
+enable fwupd.timer
+enable podman.socket
+enable sddm.service

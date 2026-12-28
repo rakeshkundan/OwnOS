@@ -1,0 +1,11 @@
+[package]
+name = "veyara-bridge-runtime-manager"
+description = "Runtime adapter registry, honest host probing, and compatibility planning for VEYARA Bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }

@@ -1,0 +1,17 @@
+[Unit]
+Description=VEYARA OS Idempotent First-Boot Setup
+Documentation=https://docs.veyara-os.org
+ConditionPathExists=!/var/lib/veyara/firstboot-done
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/veyara-firstboot
+RemainAfterExit=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/veyara /var/lib/flatpak
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
