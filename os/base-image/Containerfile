@@ -47,23 +47,25 @@ LABEL org.opencontainers.image.title="VEYARA OS" \
       io.veyara.edition="${VEYARA_EDITION}" \
       io.veyara.channel="${VEYARA_CHANNEL}"
 
-# Stage OS overlay files and compiled VEYARA Bridge binary in minimal layers
-COPY os/ /tmp/veyara-src/os/
-COPY desktop/ /tmp/veyara-src/desktop/
-COPY --from=bridge-builder /src/target/release/veyara-bridge /usr/bin/veyara-bridge
-
-# Apply packages, identity, security policy, kargs, systemd units, themes & lint in one layer
-RUN set -euo pipefail; \
+# Apply packages, identity, security policy, kargs, systemd units, themes, VEYARA Bridge & lint
+# Uses bind mounts so zero multi-GB COPY layers are duplicated in podman storage.
+RUN --mount=type=bind,source=os,target=/tmp/veyara-src/os \
+    --mount=type=bind,source=desktop,target=/tmp/veyara-src/desktop \
+    --mount=type=bind,from=bridge-builder,source=/src/target/release,target=/tmp/veyara-bridge \
+    set -euo pipefail; \
     if [ -d /opt ] && [ ! -L /opt ]; then rmdir /opt && ln -s -T /var/opt /opt; fi; \
     PACKAGES="$(grep -hEv '^\s*(#|$)' \
       /tmp/veyara-src/os/packages/veyara-base.txt \
       /tmp/veyara-src/os/packages/veyara-graphics.txt \
       /tmp/veyara-src/os/packages/veyara-compat-prep.txt | sort -u | tr '\n' ' ')"; \
+    if [ "$(uname -m)" = "x86_64" ]; then \
+      PACKAGES="${PACKAGES} libva-intel-media-driver"; \
+    fi; \
     if [ -n "${PACKAGES}" ]; then \
-      dnf5 install -y --setopt=install_weak_deps=False ${PACKAGES}; \
+      dnf5 install -y --setopt=install_weak_deps=False --skip-unavailable ${PACKAGES}; \
     fi; \
     dnf5 clean all; \
-    chmod 0755 /usr/bin/veyara-bridge; \
+    install -Dm0755 /tmp/veyara-bridge/veyara-bridge /usr/bin/veyara-bridge; \
     install -Dm0644 /tmp/veyara-src/os/base-image/usr/lib/os-release /usr/lib/os-release; \
     ln -sf ../usr/lib/os-release /etc/os-release; \
     printf "VEYARA OS %s (%s)\n" "${VEYARA_VERSION}" "${VEYARA_EDITION}" > /usr/lib/veyara-release; \
@@ -81,7 +83,7 @@ RUN set -euo pipefail; \
     cp -r /tmp/veyara-src/desktop/shell/etc/xdg/* /etc/xdg/; \
     cp -r /tmp/veyara-src/desktop/shell/etc/sddm.conf.d/* /etc/sddm.conf.d/; \
     cp -r /tmp/veyara-src/desktop/shell/etc/skel/. /etc/skel/; \
-    rm -rf /tmp/veyara-src /var/cache/dnf* /var/tmp/*; \
+    rm -rf /var/cache/dnf* /var/tmp/*; \
     systemctl set-default graphical.target; \
     systemctl enable veyara-firstboot.service; \
     systemctl enable podman.socket 2>/dev/null || true; \

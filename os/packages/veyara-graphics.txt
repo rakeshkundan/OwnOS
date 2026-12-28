@@ -9,5 +9,5 @@ libva-utils
 # PipeWire CLI / diagnostics
 pipewire-utils
 
-# Intel open media acceleration (AMD uses Mesa VA-API included in Kinoite)
-libva-intel-media-driver
+# Note: Intel VA-API (libva-intel-media-driver) is installed conditionally on x86_64
+# inside os/base-image/Containerfile so multi-arch (arm64) builds stay green.
