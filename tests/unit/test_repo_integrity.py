@@ -118,7 +118,8 @@ class TestVeyaraPhase1Integrity(unittest.TestCase):
 
     def test_os_release_contains_required_keys(self):
         content = (REPO_ROOT / "os/base-image/usr/lib/os-release").read_text(encoding="utf-8")
-        for key in ("NAME=", "ID=veyara", "ID_LIKE=\"fedora\"", "PRETTY_NAME=", "LOGO=veyara-logo-icon"):
+        # Keep ID=fedora and VERSION_ID=45 so bootc-image-builder resolves upstream repos.
+        for key in ("NAME=\"VEYARA OS\"", "ID=fedora", "VERSION_ID=45", "VARIANT_ID=veyara", "PRETTY_NAME=", "LOGO=veyara-logo-icon"):
             self.assertIn(key, content)
 
     def test_security_baseline_no_plaintext_passwords_or_disabled_selinux(self):
