@@ -18,28 +18,24 @@
     { id: "settings", title: "Settings", desc: "Theme, OS identity, security & packages", eco: "system", w: 780, h: 490, x: 190, y: 74 },
   ];
 
-  const STORE_PREVIEW_CATALOG = [
-    { name: "Firefox", category: "Internet", eco: "linux", runtime: "Flatpak", status: "Preferred", desc: "Sandboxed desktop browser via Flathub remote.", samplePath: null },
-    { name: "VS Code", category: "Development", eco: "linux", runtime: "Flatpak", status: "Preferred", desc: "Extensible code editor with Wayland support.", samplePath: null },
-    { name: "Windows Installer (.exe/.msi)", category: "Compatibility", eco: "windows", runtime: "Wine / Proton", status: "Phase 4", desc: "Per-app isolated Wine prefix with DXVK/VKD3D-Proton on Linux.", samplePath: null },
-    { name: "Android Package (.apk)", category: "Compatibility", eco: "android", runtime: "Waydroid", status: "Phase 5", desc: "Isolated Android container runtime without bundled GMS.", samplePath: null },
-    { name: "Calculator.app", category: "Local Bundle", eco: "macos", runtime: "MacBridge", status: "Inspect Live", desc: "Real macOS bundle on this Mac — inspect via Rust Bridge.", samplePath: "/System/Applications/Calculator.app" },
-    { name: "TextEdit.app", category: "Local Bundle", eco: "macos", runtime: "MacBridge", status: "Inspect Live", desc: "Real macOS bundle on this Mac — inspect via Rust Bridge.", samplePath: "/System/Applications/TextEdit.app" },
-  ];
-
   const state = {
     zCounter: 10,
     workspace: 1,
     activeApp: "bridge",
     windows: new Map(), // id -> { el, ws, minimized, maximized }
     system: null,
-    bridgeStatus: null,
+    health: null,
+    runtimesPayload: null,
+    storeApps: [],
+    installedApps: [],
     samples: [],
     notifications: [
-      { title: "Local UI Preview Active", body: "Connected to your real compiled Rust veyara-bridge binary." },
+      { title: "Local UI Preview Active", body: "Wired live to Rust veyara-store-api (/api/v1/*) and VEYARA Bridge." },
     ],
     settingsTab: "appearance",
     storeEco: "all",
+    storeView: "catalog", // "catalog" | "installed" | "compatibility"
+    storeQuery: "",
     currentDir: "",
     lastBridgeTarget: "/System/Applications/Calculator.app",
   };
@@ -107,6 +103,17 @@
     return data;
   }
 
+  async function apiPost(url, payload) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
   function getStoredThemeChoice() {
     try {
       return localStorage.getItem("veyara-color-scheme") || "dark";
@@ -156,14 +163,13 @@
     grid.replaceChildren();
 
     const entries = [
-      ...APPS.map((a) => ({ title: a.title, sub: a.desc, eco: a.eco, badge: "Native", action: () => openApp(a.id) })),
-      ...STORE_PREVIEW_CATALOG.filter((s) => s.eco !== "system").map((s) => ({
-        title: s.name,
-        sub: `${s.runtime} · ${s.status}`,
-        eco: s.eco,
-        badge: s.eco,
+      ...APPS.map((a) => ({ title: a.title, sub: a.desc, eco: a.eco, action: () => openApp(a.id) })),
+      ...state.storeApps.map((entry) => ({
+        title: entry.app.name,
+        sub: `${entry.app.format} · ${entry.compatibility ? entry.compatibility.status : "untested"}`,
+        eco: entry.app.ecosystem,
         action: () => {
-          if (s.samplePath) openBridgeWithPath(s.samplePath);
+          if (entry.app.id === "com.apple.calculator") openBridgeWithPath("/System/Applications/Calculator.app");
           else openApp("store");
         },
       })),
@@ -367,7 +373,7 @@
       input.value = cleaned;
       resultHost.replaceChildren(el("p", { class: "muted", text: `Running veyara-bridge plan on ${cleaned}…` }));
       try {
-        const plan = await apiGet(`/api/bridge/plan?path=${encodeURIComponent(cleaned)}`);
+        const plan = await apiPost("/api/v1/bridge/plan", { path: cleaned });
         const insp = plan.inspection;
         const badgeCls =
           plan.status === "supported" ? "badge is-ok" :
@@ -377,9 +383,23 @@
         resultHost.replaceChildren(
           el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px" },
             el("h3", { class: "section-title", style: "margin:0", text: insp.metadata.display_name || cleaned.split("/").pop() || cleaned }),
-            el("span", { class: badgeCls, text: plan.status })
+            el("span", { class: badgeCls, text: plan.status }),
+            el("button", {
+              type: "button",
+              class: "btn",
+              text: "Try Install",
+              onclick: async () => {
+                try {
+                  const res = await apiPost("/api/v1/bridge/install", { path: cleaned });
+                  notify("Installed via Bridge", `${res.display_name} (${res.runtime})`);
+                  refreshStoreState();
+                } catch (installErr) {
+                  notify("Install Blocked (Honest)", installErr.message);
+                }
+              },
+            })
           ),
-          el("p", { class: "section-sub mono", text: `live output from target/debug/veyara-bridge plan --json` }),
+          el("p", { class: "section-sub mono", text: "live output from Rust veyara-store-api POST /api/v1/bridge/plan" }),
           el("table", { class: "spec-table" },
             el("tr", {}, el("th", { text: "Path" }), el("td", { class: "mono", text: insp.path })),
             el("tr", {}, el("th", { text: "Format" }), el("td", { class: "mono", text: insp.format })),
@@ -435,47 +455,152 @@
     if (initialPath) runInspect(initialPath);
   }
 
-  /* 2. VEYARA STORE */
-  function renderStoreApp(body) {
-    const sidebar = el("aside", { class: "split-sidebar" }, el("div", { class: "sidebar-heading", text: "Ecosystems" }));
-    const main = el("div", { class: "split-main" });
+  async function refreshStoreState() {
+    try {
+      const [appsResp, instResp] = await Promise.all([
+        apiGet(`/api/v1/apps?ecosystem=${encodeURIComponent(state.storeEco)}&q=${encodeURIComponent(state.storeQuery)}`),
+        apiGet("/api/v1/installed"),
+      ]);
+      state.storeApps = appsResp.apps || [];
+      state.installedApps = instResp.apps || [];
+      renderLauncher();
+    } catch (err) {
+      notify("Store API Error", err.message);
+    }
+  }
 
-    const cats = [
-      ["all", "All Ecosystems"],
-      ["linux", "Linux (Flatpak)"],
-      ["windows", "Windows (Wine/Proton)"],
-      ["android", "Android (Waydroid)"],
-      ["macos", "macOS (MacBridge)"],
-    ];
-    for (const [id, label] of cats) {
-      sidebar.appendChild(
+  /* 2. VEYARA STORE (Wired live to Rust veyara-store-api /api/v1/*) */
+  function renderStoreApp(body) {
+    const sidebar = el("aside", { class: "split-sidebar" },
+      el("div", { class: "sidebar-heading", text: "Store Views" }),
+      ...[["catalog", "App Catalog"], ["installed", `Installed (${state.installedApps.length})`], ["compatibility", "Compatibility DB"]].map(([id, label]) =>
+        el("button", {
+          type: "button",
+          class: "side-btn" + (state.storeView === id ? " is-active" : ""),
+          onclick: async () => {
+            state.storeView = id;
+            await refreshStoreState();
+            renderStoreApp(body);
+          },
+        }, el("span", { text: label }))
+      ),
+      el("div", { class: "sidebar-heading", text: "Ecosystems" }),
+      ...[["all", "All Ecosystems"], ["linux", "Linux (Flatpak)"], ["windows", "Windows (Wine/Proton)"], ["android", "Android (Waydroid)"], ["macos", "macOS (MacBridge)"]].map(([id, label]) =>
         el("button", {
           type: "button",
           class: "side-btn" + (state.storeEco === id ? " is-active" : ""),
-          onclick: () => { state.storeEco = id; renderStoreApp(body); },
+          onclick: async () => {
+            state.storeView = "catalog";
+            state.storeEco = id;
+            await refreshStoreState();
+            renderStoreApp(body);
+          },
         }, el("span", { text: label }))
+      )
+    );
+
+    const main = el("div", { class: "split-main" });
+
+    if (state.storeView === "installed") {
+      main.append(
+        el("h2", { class: "section-title", text: "Installed Apps (VEYARA Bridge Registry)" }),
+        el("p", { class: "section-sub mono", text: "GET /api/v1/installed" })
       );
+      if (state.installedApps.length === 0) {
+        main.append(el("div", { class: "callout is-info" }, el("strong", { text: "No managed apps installed yet." }), el("p", { style: "margin:4px 0 0", text: "Use VEYARA Bridge or `veyara-bridge install <file.AppImage|.flatpakref>` to install into user space." })));
+      } else {
+        main.append(el("table", { class: "spec-table is-multi" },
+          el("thead", {}, el("tr", {}, el("th", { text: "App" }), el("th", { text: "Runtime" }), el("th", { text: "Format" }), el("th", { text: "Action" }))),
+          el("tbody", {}, ...state.installedApps.map((app) =>
+            el("tr", {},
+              el("td", { text: app.display_name }),
+              el("td", { class: "mono", text: app.runtime }),
+              el("td", { class: "mono", text: app.format }),
+              el("td", {}, el("button", {
+                type: "button",
+                class: "btn",
+                text: "Uninstall",
+                onclick: async () => {
+                  try {
+                    await apiPost("/api/v1/bridge/uninstall", { id: app.id });
+                    notify("Uninstalled", app.display_name);
+                    await refreshStoreState();
+                    renderStoreApp(body);
+                  } catch (e) { notify("Uninstall Failed", e.message); }
+                },
+              }))
+            )
+          ))
+        ));
+      }
+      body.replaceChildren(el("div", { class: "split-view" }, sidebar, main));
+      return;
     }
 
-    const filtered = STORE_PREVIEW_CATALOG.filter((item) => state.storeEco === "all" || item.eco === state.storeEco);
-    const grid = el("div", { class: "store-list" });
+    if (state.storeView === "compatibility") {
+      const compHost = el("div", {}, el("p", { class: "muted", text: "Loading compatibility database…" }));
+      main.append(
+        el("h2", { class: "section-title", text: "Evidence-Backed Compatibility DB" }),
+        el("p", { class: "section-sub mono", text: "GET /api/v1/compatibility" }),
+        compHost
+      );
+      body.replaceChildren(el("div", { class: "split-view" }, sidebar, main));
+      apiGet("/api/v1/compatibility").then((resp) => {
+        const recs = resp.records || [];
+        compHost.replaceChildren(el("table", { class: "spec-table is-multi" },
+          el("thead", {}, el("tr", {}, el("th", { text: "Application" }), el("th", { text: "Ecosystem" }), el("th", { text: "Status" }), el("th", { text: "Evidence / Notes" }))),
+          el("tbody", {}, ...recs.map((r) => {
+            const cls = r.status === "verified-working" ? "badge is-ok" : r.status === "experimental" ? "badge is-warn" : r.status === "inspected-only" ? "badge is-accent" : "badge";
+            return el("tr", {},
+              el("td", {}, el("strong", { text: r.display_name }), el("div", { class: "mono muted", style: "font-size:10.5px", text: r.app_id })),
+              el("td", { text: r.ecosystem }),
+              el("td", {}, el("span", { class: cls, text: r.status })),
+              el("td", { class: "muted", text: r.notes })
+            );
+          }))
+        ));
+      }).catch((e) => compHost.replaceChildren(el("p", { class: "muted", text: e.message })));
+      return;
+    }
 
-    for (const item of filtered) {
-      const badgeCls = item.eco === "linux" ? "badge is-ok" : item.eco === "macos" ? "badge is-warn" : "badge is-accent";
+    const searchInput = el("input", {
+      type: "search",
+      class: "text-input",
+      value: state.storeQuery,
+      placeholder: "Search live Rust catalog (/api/v1/apps)…",
+      "aria-label": "Search VEYARA Store",
+    });
+    const searchBtn = el("button", { type: "button", class: "btn is-primary", text: "Search" });
+    const runSearch = async () => {
+      state.storeQuery = searchInput.value.trim();
+      await refreshStoreState();
+      renderStoreApp(body);
+    };
+    searchBtn.addEventListener("click", runSearch);
+    searchInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runSearch(); });
+
+    const grid = el("div", { class: "store-list" });
+    for (const entry of state.storeApps) {
+      const app = entry.app;
+      const compatStatus = entry.compatibility ? entry.compatibility.status : "untested";
+      const badgeCls = compatStatus === "verified-working" ? "badge is-ok" : compatStatus === "experimental" ? "badge is-warn" : compatStatus === "inspected-only" ? "badge is-accent" : "badge";
+      const samplePath = app.id === "com.apple.calculator" ? "/System/Applications/Calculator.app" : null;
       grid.appendChild(
         el("article", { class: "store-item" },
           el("div", { class: "store-item-head" },
-            el("h4", { text: item.name }),
-            el("span", { class: badgeCls, text: item.runtime })
+            el("h4", { text: app.name }),
+            el("span", { class: badgeCls, text: compatStatus })
           ),
-          el("p", { text: item.desc }),
+          el("p", { text: app.summary }),
+          el("div", { class: "mono muted", style: "font-size:10.5px", text: `${app.publisher} · ${app.format} · ${app.security_status}` }),
+          el("div", { class: "pkg-grid" }, ...app.permissions.map((perm) => el("span", { class: "badge", style: "font-size:9.5px", text: perm }))),
           el("div", { class: "store-item-foot" },
-            el("span", { class: "muted mono", style: "font-size:10.5px", text: item.status }),
+            el("span", { class: "muted mono", style: "font-size:10.5px", text: app.version }),
             el("button", {
               type: "button",
-              class: item.samplePath ? "btn is-primary" : "btn",
-              text: item.samplePath ? "Inspect via Bridge" : "Open Bridge",
-              onclick: () => openBridgeWithPath(item.samplePath || state.lastBridgeTarget),
+              class: samplePath ? "btn is-primary" : "btn",
+              text: samplePath ? "Inspect via Bridge" : "Open Bridge",
+              onclick: () => openBridgeWithPath(samplePath || state.lastBridgeTarget),
             })
           )
         )
@@ -485,12 +610,13 @@
     main.append(
       el("div", { class: "store-hero" },
         el("div", {},
-          el("h2", { text: "VEYARA Store (Preview Shell)" }),
-          el("p", { text: "The Store never implements platform compatibility directly — every install and inspection routes through VEYARA Bridge. Backend catalog API arrives in Phase 3." })
+          el("h2", { text: "VEYARA Store" }),
+          el("p", { text: "Live catalog, permissions, and evidence-backed compatibility served directly by Rust veyara-store-api (/api/v1/apps)." })
         ),
         el("button", { type: "button", class: "btn is-primary", text: "Open Bridge", onclick: () => openApp("bridge") })
       ),
-      grid
+      el("div", { class: "input-row" }, searchInput, searchBtn),
+      grid.childNodes.length ? grid : el("p", { class: "muted", text: "No matching applications in catalog." })
     );
     body.replaceChildren(el("div", { class: "split-view" }, sidebar, main));
   }
@@ -556,7 +682,7 @@
   function renderMonitorApp(body) {
     const main = el("div", { class: "split-main", style: "flex:1" });
     const sys = state.system;
-    const bs = state.bridgeStatus;
+    const bs = state.runtimesPayload;
     if (!sys || !bs) {
       main.appendChild(el("p", { class: "muted", text: "Loading system snapshot…" }));
       body.replaceChildren(main);
@@ -566,7 +692,7 @@
     const usedPct = Math.round((sys.host.disk_used_bytes / Math.max(1, sys.host.disk_total_bytes)) * 100);
     main.append(
       el("h2", { class: "section-title", text: "System Monitor & Runtime Matrix" }),
-      el("p", { class: "section-sub", text: `Live metrics from ${sys.host.system} (${sys.host.machine}) dev host + VEYARA Bridge runtime probe.` }),
+      el("p", { class: "section-sub", text: `Live metrics from ${sys.host.system} (${sys.host.machine}) dev host + Rust /api/v1/runtimes probe.` }),
       el("div", { class: "metric-strip" },
         el("div", { class: "metric-box" }, el("span", { text: "Host CPU Cores" }), el("strong", { text: String(sys.host.cpu_count) })),
         el("div", { class: "metric-box" }, el("span", { text: "Host Memory" }), el("strong", { text: formatBytes(sys.host.memory_bytes) })),
@@ -591,6 +717,11 @@
             el("td", { class: "muted", text: rt.details })
           )
         ))
+      ),
+      el("h3", { class: "section-title", style: "margin-top:18px", text: "Deep Runtime Probes (Windows & Android)" }),
+      el("table", { class: "spec-table" },
+        el("tr", {}, el("th", { text: "Wine / Proton" }), el("td", { class: "mono", text: `runnable=${bs.windows.runnable} · vulkan=${bs.windows.vulkan_available} · dxvk_hint=${bs.windows.dxvk_hint}` })),
+        el("tr", {}, el("th", { text: "Waydroid" }), el("td", { class: "mono", text: `runnable=${bs.android.runnable} · wayland=${bs.android.wayland_active} · binder=${bs.android.binder_present} · gms_bundled=${bs.android.gms_bundled}` }))
       ),
       el("h3", { class: "section-title", style: "margin-top:18px", text: "Phase 1 OS Performance Targets (image.toml)" }),
       el("table", { class: "spec-table" },
@@ -736,25 +867,33 @@
     });
 
     try {
-      const [sys, bs, samp] = await Promise.all([
+      const [sys, health, rtResp, samp, appsResp, instResp] = await Promise.all([
         apiGet("/api/system"),
-        apiGet("/api/bridge/status"),
+        apiGet("/api/v1/health"),
+        apiGet("/api/v1/runtimes"),
         apiGet("/api/samples"),
+        apiGet("/api/v1/apps"),
+        apiGet("/api/v1/installed"),
       ]);
       state.system = sys;
-      state.bridgeStatus = bs;
+      state.health = health;
+      state.runtimesPayload = rtResp;
       state.samples = samp.samples || [];
+      state.storeApps = appsResp.apps || [];
+      state.installedApps = instResp.apps || [];
       if (state.samples.length > 0) state.lastBridgeTarget = state.samples[0].path;
 
-      const avail = bs.runtimes.filter((r) => r.available).length;
+      const avail = health.runtimes_available;
+      const total = health.runtimes_total;
       document.getElementById("cc-host-label").textContent = `${sys.host.system} · ${sys.host.machine}`;
-      document.getElementById("cc-bridge-sub").textContent = `${avail}/${bs.runtimes.length} runtimes on host`;
+      document.getElementById("cc-bridge-sub").textContent = `${avail}/${total} runtimes on host`;
       document.getElementById("cc-bridge-tile").classList.add("is-on");
-      document.getElementById("bridge-health-text").textContent = `Local Preview · Bridge v${bs.bridge_version} (${avail}/${bs.runtimes.length} host)`;
+      document.getElementById("bridge-health-text").textContent = `Local Preview · Store API v${health.version} (${avail}/${total} runtimes)`;
+      renderLauncher();
     } catch (err) {
       document.getElementById("bridge-health-dot").classList.add("is-warn");
-      document.getElementById("bridge-health-text").textContent = "Bridge Unavailable";
-      notify("Bridge Warning", err.message);
+      document.getElementById("bridge-health-text").textContent = "Store API Unavailable";
+      notify("Store API Warning", err.message);
     }
 
     openApp("bridge");

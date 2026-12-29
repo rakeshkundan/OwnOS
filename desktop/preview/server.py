@@ -1,31 +1,40 @@
 #!/usr/bin/env python3
 """Local interactive VEYARA OS Desktop UI Preview server.
 
-Serves the complete VEYARA OS desktop experience (Shell, Dock, Launcher, Store,
-VEYARA Bridge, Files, System Monitor, Settings) on http://127.0.0.1:7788 and
-wires it directly to the real compiled Rust `veyara-bridge` CLI and real
-repository metadata (design tokens, os-release, packages, policy, wallpaper SVGs).
+Serves the complete VEYARA OS desktop experience on http://127.0.0.1:7788 and
+proxies all `/api/v1/*` requests directly to the real compiled Rust
+`veyara-store-api` server (auto-started on 127.0.0.1:7790 if not running).
 
 Local development harness only — never exposes privileged operations.
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import mimetypes
 import os
 import platform
 import shutil
+import socket
 import subprocess
-import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PREVIEW_DIR = Path(__file__).resolve().parent
 BRIDGE_BIN = REPO_ROOT / "target" / "debug" / "veyara-bridge"
+STORE_BIN = REPO_ROOT / "target" / "debug" / "veyara-store-api"
+STORE_HOST = os.environ.get("VEYARA_STORE_HOST", "127.0.0.1")
+STORE_PORT = int(os.environ.get("VEYARA_STORE_PORT", "7790"))
+STORE_BASE_URL = f"http://{STORE_HOST}:{STORE_PORT}"
+
+_store_proc: Optional[subprocess.Popen[bytes]] = None
 
 STATIC_ASSETS = {
     "/assets/wallpaper-dark.svg": REPO_ROOT
@@ -39,35 +48,71 @@ STATIC_ASSETS = {
 }
 
 
-def ensure_bridge_binary() -> None:
-    if BRIDGE_BIN.is_file():
-        return
-    if shutil.which("cargo") is None:
-        return
-    subprocess.run(
-        ["cargo", "build", "-p", "veyara-bridge"],
-        cwd=str(REPO_ROOT),
-        check=False,
-    )
-
-
-def run_bridge_json(args: List[str]) -> Dict[str, Any]:
-    ensure_bridge_binary()
-    if not BRIDGE_BIN.is_file():
-        return {"error": "veyara-bridge binary not built. Run `make bridge-build` first."}
-    proc = subprocess.run(
-        [str(BRIDGE_BIN), *args, "--json"],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    if proc.returncode != 0:
-        return {"error": (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"}
+def _port_open(host: str, port: int) -> bool:
     try:
-        return json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
-        return {"error": f"Invalid JSON from veyara-bridge: {exc}"}
+        with socket.create_connection((host, port), timeout=0.4):
+            return True
+    except OSError:
+        return False
+
+
+def ensure_store_api() -> bool:
+    global _store_proc
+    if _port_open(STORE_HOST, STORE_PORT):
+        return True
+    if not STORE_BIN.is_file() and shutil.which("cargo") is not None:
+        subprocess.run(
+            ["cargo", "build", "--bin", "veyara-bridge", "--bin", "veyara-store-api"],
+            cwd=str(REPO_ROOT),
+            check=False,
+        )
+    if not STORE_BIN.is_file():
+        return False
+
+    env = os.environ.copy()
+    env["VEYARA_STORE_BIND"] = f"{STORE_HOST}:{STORE_PORT}"
+    _store_proc = subprocess.Popen(
+        [str(STORE_BIN)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    atexit.register(_stop_store_api)
+    for _ in range(25):
+        if _port_open(STORE_HOST, STORE_PORT):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _stop_store_api() -> None:
+    global _store_proc
+    if _store_proc is not None and _store_proc.poll() is None:
+        _store_proc.terminate()
+        try:
+            _store_proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            _store_proc.kill()
+    _store_proc = None
+
+
+def proxy_store_api(method: str, path_and_query: str, body: Optional[bytes] = None) -> tuple[int, bytes]:
+    if not ensure_store_api():
+        err = json.dumps({"error": "veyara-store-api is not available"}).encode("utf-8")
+        return 503, err
+    url = f"{STORE_BASE_URL}{path_and_query}"
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(url, data=body, headers=headers, method=method)
+    try:
+        with urlopen(req, timeout=15) as resp:
+            return resp.status, resp.read()
+    except HTTPError as exc:
+        return exc.code, exc.read()
+    except URLError as exc:
+        return 502, json.dumps({"error": f"Store API proxy error: {exc.reason}"}).encode("utf-8")
 
 
 def parse_kv_file(path: Path) -> Dict[str, str]:
@@ -153,6 +198,7 @@ def get_system_snapshot() -> Dict[str, Any]:
             "disk_used_bytes": disk.used,
             "repo_root": str(REPO_ROOT),
             "bridge_built": BRIDGE_BIN.is_file(),
+            "store_api_built": STORE_BIN.is_file(),
         },
         "security": {
             "default_container_policy": policy.get("default", [{}])[0].get("type", "unknown"),
@@ -173,9 +219,9 @@ def get_samples() -> List[Dict[str, str]]:
     candidates = [
         ("Calculator.app (macOS Bundle)", "/System/Applications/Calculator.app", "macos"),
         ("TextEdit.app (macOS Bundle)", "/System/Applications/TextEdit.app", "macos"),
-        ("veyara-bridge (Compiled Mach-O/ELF)", str(BRIDGE_BIN), "macos" if platform.system() == "Darwin" else "linux"),
+        ("veyara-bridge (Compiled Binary)", str(BRIDGE_BIN), "macos" if platform.system() == "Darwin" else "linux"),
+        ("veyara-store-api (Compiled Binary)", str(STORE_BIN), "macos" if platform.system() == "Darwin" else "linux"),
         ("os-release (Config File)", str(REPO_ROOT / "os/base-image/usr/lib/os-release"), "config"),
-        ("Containerfile (Base Image)", str(REPO_ROOT / "os/base-image/Containerfile"), "config"),
     ]
     return [
         {"label": label, "path": path, "kind": kind}
@@ -221,11 +267,9 @@ def list_repo_dir(rel: str) -> Dict[str, Any]:
 
 class VeyaraPreviewHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
-        # Keep stdout clean while showing request errors if needed
         return
 
-    def _send_json(self, payload: Any, status: int = 200) -> None:
-        body = json.dumps(payload).encode("utf-8")
+    def _send_raw_json(self, body: bytes, status: int = 200) -> None:
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -234,7 +278,10 @@ class VeyaraPreviewHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_file(self, path: Path, content_type: str | None = None) -> None:
+    def _send_json(self, payload: Any, status: int = 200) -> None:
+        self._send_raw_json(json.dumps(payload).encode("utf-8"), status)
+
+    def _send_file(self, path: Path, content_type: Optional[str] = None) -> None:
         if not path.is_file():
             self.send_error(404, "Not Found")
             return
@@ -252,7 +299,10 @@ class VeyaraPreviewHandler(BaseHTTPRequestHandler):
         route = parsed.path
         qs = parse_qs(parsed.query)
 
-        if route in ("/", "/index.html"):
+        if route.startswith("/api/v1/"):
+            status, body = proxy_store_api("GET", self.path)
+            self._send_raw_json(body, status)
+        elif route in ("/", "/index.html"):
             self._send_file(PREVIEW_DIR / "index.html", "text/html; charset=utf-8")
         elif route == "/styles.css":
             self._send_file(PREVIEW_DIR / "styles.css", "text/css; charset=utf-8")
@@ -266,22 +316,6 @@ class VeyaraPreviewHandler(BaseHTTPRequestHandler):
             self._send_json(get_system_snapshot())
         elif route == "/api/samples":
             self._send_json({"samples": get_samples()})
-        elif route == "/api/bridge/status":
-            self._send_json(run_bridge_json(["status"]))
-        elif route == "/api/bridge/inspect":
-            target = qs.get("path", [""])[0].strip()
-            if not target:
-                self._send_json({"error": "Missing 'path' query parameter."}, status=400)
-                return
-            data = run_bridge_json(["inspect", target])
-            self._send_json(data, status=200 if "error" not in data else 400)
-        elif route == "/api/bridge/plan":
-            target = qs.get("path", [""])[0].strip()
-            if not target:
-                self._send_json({"error": "Missing 'path' query parameter."}, status=400)
-                return
-            data = run_bridge_json(["plan", target])
-            self._send_json(data, status=200 if "error" not in data else 400)
         elif route == "/api/files":
             rel = qs.get("dir", [""])[0]
             data = list_repo_dir(rel)
@@ -289,14 +323,24 @@ class VeyaraPreviewHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "Not Found")
 
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        if not parsed.path.startswith("/api/v1/"):
+            self.send_error(404, "Not Found")
+            return
+        length = min(int(self.headers.get("Content-Length", "0") or "0"), 64 * 1024)
+        body = self.rfile.read(length) if length > 0 else b"{}"
+        status, resp_body = proxy_store_api("POST", self.path, body)
+        self._send_raw_json(resp_body, status)
+
 
 def main() -> int:
     port = int(os.environ.get("VEYARA_PREVIEW_PORT", "7788"))
     host = "127.0.0.1"
-    ensure_bridge_binary()
+    ok = ensure_store_api()
     server = ThreadingHTTPServer((host, port), VeyaraPreviewHandler)
     print(f"VEYARA OS UI Preview running at http://{host}:{port}")
-    print(f"Connected to real Bridge binary: {BRIDGE_BIN} (exists={BRIDGE_BIN.is_file()})")
+    print(f"Connected to Rust veyara-store-api ({STORE_BASE_URL}): ready={ok}")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
@@ -304,6 +348,7 @@ def main() -> int:
         print("\nStopped.")
     finally:
         server.server_close()
+        _stop_store_api()
     return 0
 
 
