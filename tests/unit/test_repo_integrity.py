@@ -176,6 +176,19 @@ class TestVeyaraPhase1Integrity(unittest.TestCase):
             for key, val in tokens["themes"][mode].items():
                 self.assertRegex(val, r"^#[0-9A-Fa-f]{6}$", f"Invalid hex color {mode}.{key}={val}")
 
+    def test_qml_components_match_tokens_and_balanced_braces(self):
+        tokens = json.loads((REPO_ROOT / "desktop/themes/design-tokens.json").read_text(encoding="utf-8"))
+        theme_qml = (REPO_ROOT / "desktop/qml/Theme.qml").read_text(encoding="utf-8")
+        for key in ("canvas", "surface", "border", "textPrimary", "accent", "warning", "danger", "success"):
+            self.assertIn(tokens["themes"]["dark"][key], theme_qml, f"Missing dark token {key} in Theme.qml")
+            self.assertIn(tokens["themes"]["light"][key], theme_qml, f"Missing light token {key} in Theme.qml")
+
+        qml_files = list((REPO_ROOT / "desktop/qml").glob("*.qml"))
+        self.assertGreaterEqual(len(qml_files), 4)
+        for qml in qml_files:
+            text = qml.read_text(encoding="utf-8")
+            self.assertEqual(text.count("{"), text.count("}"), f"Unbalanced braces in {qml}")
+
 
 if __name__ == "__main__":
     unittest.main()
