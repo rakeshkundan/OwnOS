@@ -10,3 +10,5 @@ repository.workspace = true
 [dependencies]
 veyara-bridge-core = { path = "../core" }
 veyara-bridge-detector = { path = "../detector" }
+veyara-bridge-windows = { path = "../windows" }
+veyara-bridge-android = { path = "../android" }

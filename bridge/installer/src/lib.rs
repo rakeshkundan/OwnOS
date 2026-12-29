@@ -15,9 +15,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+use veyara_bridge_android::{install_apk, launch_apk, uninstall_apk};
 use veyara_bridge_core::json::escape_str;
-use veyara_bridge_core::{AppFormat, BridgeError, Ecosystem};
+use veyara_bridge_core::{AppFormat, Architecture, BridgeError, Ecosystem};
 use veyara_bridge_detector::inspect_path;
+use veyara_bridge_windows::{probe_windows_runtime, remove_prefix, run_windows_target, WinePrefixConfig};
 
 /// One installed application entry recorded in the VEYARA Bridge registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -354,16 +356,42 @@ pub fn install_app(target: &Path, paths: &BridgePaths) -> Result<InstalledApp, B
             }
         }
         AppFormat::WindowsExe | AppFormat::WindowsMsi => {
-            return Err(BridgeError::InvalidFormat(
-                "Windows EXE/MSI installation via Wine/Proton is scheduled for Phase 4. Use `veyara-bridge plan` to inspect requirements."
-                    .into(),
-            ));
+            let detected_arch = report
+                .architectures
+                .first()
+                .copied()
+                .unwrap_or(Architecture::X86_64);
+            let win_status = probe_windows_runtime();
+            let prefixes_root = paths.state_dir.join("wine-prefixes");
+            let prefix_cfg = WinePrefixConfig::new(&id, &prefixes_root, detected_arch, win_status.vulkan_available);
+            let is_msi = report.format == AppFormat::WindowsMsi;
+            run_windows_target(target, &prefix_cfg, is_msi)?;
+            let desktop_entry = write_desktop_entry(paths, &id, &display_name, target)?;
+            InstalledApp {
+                id,
+                display_name,
+                format: report.format.as_str().to_string(),
+                ecosystem: Ecosystem::Windows.as_str().to_string(),
+                runtime: "windows-wine".to_string(),
+                installed_path: prefix_cfg.prefix_dir.display().to_string(),
+                desktop_entry: Some(desktop_entry.display().to_string()),
+                sha256: compute_sha256(target),
+                installed_at_unix: now_unix(),
+            }
         }
         AppFormat::AndroidApk => {
-            return Err(BridgeError::InvalidFormat(
-                "Android APK installation via Waydroid is scheduled for Phase 5. Use `veyara-bridge plan` to inspect requirements."
-                    .into(),
-            ));
+            install_apk(target)?;
+            InstalledApp {
+                id: id.clone(),
+                display_name,
+                format: AppFormat::AndroidApk.as_str().to_string(),
+                ecosystem: Ecosystem::Android.as_str().to_string(),
+                runtime: "android-waydroid".to_string(),
+                installed_path: id,
+                desktop_entry: None,
+                sha256: compute_sha256(target),
+                installed_at_unix: now_unix(),
+            }
         }
         AppFormat::MacOsAppBundle | AppFormat::MacOsMachO => {
             return Err(BridgeError::InvalidFormat(
@@ -412,6 +440,17 @@ pub fn uninstall_app(id: &str, paths: &BridgePaths) -> Result<InstalledApp, Brid
                 .args(["uninstall", "--user", "-y", &removed.installed_path])
                 .status();
         }
+    } else if removed.runtime == "windows-wine" {
+        let prefixes_root = paths.state_dir.join("wine-prefixes");
+        let _ = remove_prefix(&prefixes_root, &removed.id);
+        if let Some(ref entry) = removed.desktop_entry {
+            let entry_path = Path::new(entry);
+            if entry_path.is_file() {
+                let _ = fs::remove_file(entry_path);
+            }
+        }
+    } else if removed.runtime == "android-waydroid" {
+        let _ = uninstall_apk(&removed.installed_path);
     }
 
     save_registry(paths, &apps)?;
@@ -467,6 +506,7 @@ pub fn launch_app(id: &str, paths: &BridgePaths) -> Result<(), BridgeError> {
             }
             Ok(())
         }
+        "android-waydroid" => launch_apk(&app.installed_path),
         other => Err(BridgeError::InvalidFormat(format!(
             "Launch not supported for runtime '{}'.",
             other
@@ -527,7 +567,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_windows_exe_honestly_until_phase4() {
+    fn rejects_windows_exe_honestly_when_wine_missing() {
         let root = temp_root("pe");
         let paths = BridgePaths::from_root(root.join("state"));
 
@@ -540,8 +580,11 @@ mod tests {
         let src = root.join("setup.exe");
         fs::write(&src, pe).expect("write exe");
 
-        let err = install_app(&src, &paths).expect_err("exe should return explicit phase-4 error");
-        assert!(err.to_string().contains("Phase 4"));
+        if probe_windows_runtime().is_runnable() {
+            return;
+        }
+        let err = install_app(&src, &paths).expect_err("exe should return explicit missing-Wine error");
+        assert!(err.to_string().contains("Wine"));
         let _ = fs::remove_dir_all(&root);
     }
 }

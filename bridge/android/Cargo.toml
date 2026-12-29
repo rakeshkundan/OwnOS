@@ -1,0 +1,11 @@
+[package]
+name = "veyara-bridge-android"
+description = "Android compatibility runtime adapter (Waydroid container lifecycle & APK install) for VEYARA Bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }

@@ -6,10 +6,19 @@ version = 4
 name = "veyara-bridge"
 version = "0.1.0"
 dependencies = [
+ "veyara-bridge-android",
  "veyara-bridge-core",
  "veyara-bridge-detector",
  "veyara-bridge-installer",
  "veyara-bridge-runtime-manager",
+ "veyara-bridge-windows",
+]
+
+[[package]]
+name = "veyara-bridge-android"
+version = "0.1.0"
+dependencies = [
+ "veyara-bridge-core",
 ]
 
 [[package]]
@@ -27,12 +36,21 @@ dependencies = [
 name = "veyara-bridge-installer"
 version = "0.1.0"
 dependencies = [
+ "veyara-bridge-android",
  "veyara-bridge-core",
  "veyara-bridge-detector",
+ "veyara-bridge-windows",
 ]
 
 [[package]]
 name = "veyara-bridge-runtime-manager"
+version = "0.1.0"
+dependencies = [
+ "veyara-bridge-core",
+]
+
+[[package]]
+name = "veyara-bridge-windows"
 version = "0.1.0"
 dependencies = [
  "veyara-bridge-core",

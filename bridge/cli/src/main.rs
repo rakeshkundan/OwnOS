@@ -3,10 +3,12 @@
 use std::env;
 use std::path::Path;
 use std::process::ExitCode;
+use veyara_bridge_android::{probe_android_runtime, start_session, stop_session};
 use veyara_bridge_core::json::{escape_str, plan_to_json, report_to_json, runtime_to_json};
 use veyara_bridge_detector::inspect_path;
 use veyara_bridge_installer::{install_app, launch_app, load_registry, uninstall_app, BridgePaths};
 use veyara_bridge_runtime_manager::RuntimeRegistry;
+use veyara_bridge_windows::probe_windows_runtime;
 
 fn print_usage() {
     eprintln!(
@@ -20,6 +22,8 @@ fn print_usage() {
          \tveyara-bridge uninstall <id> [--json]\n\
          \tveyara-bridge list [--json]\n\
          \tveyara-bridge launch <id>\n\
+         \tveyara-bridge windows status [--json]\n\
+         \tveyara-bridge android <status|start|stop> [--json]\n\
          \tveyara-bridge doctor",
         env!("CARGO_PKG_VERSION")
     );
@@ -221,6 +225,58 @@ fn main() -> ExitCode {
                 }
             }
         }
+        ["windows", "status"] => {
+            let st = probe_windows_runtime();
+            if as_json {
+                println!("{}", st.to_json());
+            } else {
+                println!("=== VEYARA Windows Runtime (Wine / Proton) ===");
+                println!("Runnable:   {}", st.is_runnable());
+                println!("Vulkan:     {}", st.vulkan_available);
+                println!("DXVK Hint:  {}", st.dxvk_hint);
+                for note in &st.notes {
+                    println!("Note:       {}", note);
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        ["android", "status"] => {
+            let st = probe_android_runtime();
+            if as_json {
+                println!("{}", st.to_json());
+            } else {
+                println!("=== VEYARA Android Runtime (Waydroid) ===");
+                println!("Linux Host: {}", st.is_linux);
+                println!("Wayland:    {}", st.wayland_active);
+                println!("Binder:     {}", st.binder_present);
+                println!("Runnable:   {}", st.is_runnable());
+                println!("GMS:        not bundled");
+                for note in &st.notes {
+                    println!("Note:       {}", note);
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        ["android", "start"] => match start_session() {
+            Ok(()) => {
+                println!("Waydroid session started.");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("ERROR: {}", err);
+                ExitCode::from(1)
+            }
+        },
+        ["android", "stop"] => match stop_session() {
+            Ok(()) => {
+                println!("Waydroid session stopped.");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("ERROR: {}", err);
+                ExitCode::from(1)
+            }
+        },
         ["doctor"] => {
             println!("=== VEYARA Bridge Local Dev Doctor ===");
             println!("Host OS:   {}", env::consts::OS);

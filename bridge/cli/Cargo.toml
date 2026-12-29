@@ -15,4 +15,6 @@ path = "src/main.rs"
 veyara-bridge-core = { path = "../core" }
 veyara-bridge-detector = { path = "../detector" }
 veyara-bridge-installer = { path = "../installer" }
+veyara-bridge-windows = { path = "../windows" }
+veyara-bridge-android = { path = "../android" }
 veyara-bridge-runtime-manager = { path = "../runtime-manager" }
