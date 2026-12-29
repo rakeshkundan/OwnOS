@@ -1,0 +1,11 @@
+[package]
+name = "veyara-compatibility-db"
+description = "Evidence-backed compatibility database schema and queries for VEYARA Bridge and Store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+veyara-bridge-core = { path = "../core" }

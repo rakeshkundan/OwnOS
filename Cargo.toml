@@ -3,11 +3,13 @@ resolver = "2"
 members = [
     "bridge/core",
     "bridge/detector",
+    "bridge/compatibility-db",
     "bridge/windows",
     "bridge/android",
     "bridge/runtime-manager",
     "bridge/installer",
     "bridge/cli",
+    "store/backend",
 ]
 
 [workspace.package]

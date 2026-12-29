@@ -55,3 +55,23 @@ version = "0.1.0"
 dependencies = [
  "veyara-bridge-core",
 ]
+
+[[package]]
+name = "veyara-compatibility-db"
+version = "0.1.0"
+dependencies = [
+ "veyara-bridge-core",
+]
+
+[[package]]
+name = "veyara-store-api"
+version = "0.1.0"
+dependencies = [
+ "veyara-bridge-android",
+ "veyara-bridge-core",
+ "veyara-bridge-detector",
+ "veyara-bridge-installer",
+ "veyara-bridge-runtime-manager",
+ "veyara-bridge-windows",
+ "veyara-compatibility-db",
+]

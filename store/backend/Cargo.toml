@@ -1,0 +1,21 @@
+[package]
+name = "veyara-store-api"
+description = "VEYARA Store versioned HTTP API (Phase 3) — delegates all compatibility and install actions to VEYARA Bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "veyara-store-api"
+path = "src/main.rs"
+
+[dependencies]
+veyara-bridge-core = { path = "../../bridge/core" }
+veyara-bridge-detector = { path = "../../bridge/detector" }
+veyara-bridge-runtime-manager = { path = "../../bridge/runtime-manager" }
+veyara-bridge-installer = { path = "../../bridge/installer" }
+veyara-bridge-windows = { path = "../../bridge/windows" }
+veyara-bridge-android = { path = "../../bridge/android" }
+veyara-compatibility-db = { path = "../../bridge/compatibility-db" }

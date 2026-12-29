@@ -4,7 +4,7 @@ IMAGE_REGISTRY ?= ghcr.io/veyara-os/veyara-os
 IMAGE_TAG      ?= 0.1.0-dev
 OUTPUT_DIR     ?= output
 
-.PHONY: help check-env validate test-all ui-preview bridge-build bridge-test bridge-status bridge-doctor bridge-inspect bridge-plan build-container build-iso build-qcow2 run-qemu checksums
+.PHONY: help check-env validate test-all ui-preview store-serve bridge-build bridge-test bridge-status bridge-doctor bridge-inspect bridge-plan build-container build-iso build-qcow2 run-qemu checksums
 
 help: ## Show available VEYARA OS build and test targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ test-all: validate bridge-test ## Run Python repo validation and Rust VEYARA Bri
 
 ui-preview: bridge-build ## Start local interactive VEYARA OS UI preview on http://127.0.0.1:7788
 	@python3 desktop/preview/server.py
+
+store-serve: ## Start the Rust VEYARA Store API on http://127.0.0.1:7790
+	@cargo run -p veyara-store-api
 
 build-container: ## Build the VEYARA OS bootc container image (Linux x86_64 + podman)
 	@IMAGE_REGISTRY=$(IMAGE_REGISTRY) IMAGE_TAG=$(IMAGE_TAG) ./infrastructure/build-system/build-container.sh
